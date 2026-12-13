@@ -3,7 +3,7 @@ upsilon version created by deepseek flash.
 # HP Prime G1 native file manager 
 #### G1 SDK rewrite
 
-A C++ rewrite of the existing GUI file manager (`FileManager.hpappdir/fm.py`, the Python
+A C++ rewrite of the existing GUI file manager (`fm.py`, the Python
 app in the workspace) on top of the G1 SDK: Upsilon external app, `arm-none-eabi-gcc`,
 Project Muteki syscalls.  Layout, colours, key bindings and behaviour follow the Python
 original; the user interface is drawn with **GNU Unifont** instead of the firmware font.
@@ -129,7 +129,7 @@ Small tables also keep `.rodata` under 3 KB, so the 1 MB app window is a non-iss
 
 ## Keys: the device keycode table only
 
-`primetcc/rt/hp_input.h` documents the hardware-verified scan codes, and `primeLua/README.md`
+`nb-lang/prime-tcc` 的 `hp_input.h` 记录了硬件验证过的扫描码, and `nb-lang/prime-lua/README.md`
 records the trap this app originally fell into: the PPL GETKEY numbering used by the Python
 original overlaps the device table, so **the right arrow's device code `0x04` is GETKEY's
 `esc`** and the left arrow's `0x02` is GETKEY's up.  Matching both tables at once therefore
