@@ -15,6 +15,11 @@ except ImportError:
 LOG = "nbmanager.log"
 BAK = "nbmanager.log.bak"
 
+# A dozen bytes rewritten before every risky step: when the big log stops
+# updating (write failed, or the device died mid-rewrite) this still names the
+# stage that was about to run.
+STAGE = "nbmanager-stage.txt"
+
 
 class BootLog:
     def __init__(self, tag="boot"):
@@ -64,3 +69,10 @@ class BootLog:
     def flush(self):
         self._write_file(LOG, self.lines)
         self._write_file(BAK, self.lines)
+
+    def stage(self, name):
+        """Mark the step about to run.  Deliberately tiny and separate from
+        the byte log so one failing write cannot hide the other."""
+        self._write_file(STAGE, (str(name) + "\n").encode("utf-8"))
+
+    __call__ = write

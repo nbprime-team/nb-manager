@@ -356,14 +356,17 @@ class Pane:
 # ---------------------------------------------------------------------------
 class App:
     def __init__(self):
+        BOOT.stage("app init")
         BOOT.write("App.__init__ start")
         if hpprime is None:
             raise RuntimeError("hpprime unavailable")
         self.hp = hpprime
         self.dbg = PrimeDebug()
+        BOOT.stage("debug opened")
         BOOT.write("debug opened")
         self.mem = MemUtils(self.dbg)
         self.fs = HPFileSystem(self.dbg, self.mem)
+        BOOT.stage("fs ready")
         BOOT.write("fs ready")
         cwd = self.fs.get_cwd()
         if not cwd or cwd == "?":
@@ -385,6 +388,7 @@ class App:
                     cwd = cand
                     break
         self.base_dir = cwd
+        BOOT.stage("base dir %r" % (cwd,))
         BOOT.write("base_dir=%r" % (cwd,))
         elf_full = join_path(cwd, "fmui.elf")
         elf_paths = []
@@ -430,15 +434,18 @@ class App:
             for base in bases:
                 add_elf(join_path(base, "fmui.elf"))
         BOOT.write("elf candidates=%d" % (len(elf_paths),))
+        BOOT.stage("native load start")
         BOOT.write("native load start")
         try:
             self.rt = NativeRuntime(self.dbg, self.mem, "fmui.elf",
                                     elf_full, elf_paths=elf_paths,
-                                    fs=self.fs, trace=BOOT.write)
+                                    fs=self.fs, trace=BOOT)
         except Exception as e:
+            BOOT.stage("native load FAILED")
             BOOT.write("native load FAILED: %r" % (e,))
             print("nbmanager native load failed: %s" % (e,))
             raise
+        BOOT.stage("native loaded")
         BOOT.write("native loaded api=0x%08X" % (getattr(self.rt, "api_addr", 0),))
         self.gfx = self.rt.gfx
 
@@ -1685,11 +1692,14 @@ class App:
             pass
 
     def run(self):
+        BOOT.stage("run start")
         BOOT.write("run start")
         self.refresh_all()
+        BOOT.stage("first draw")
         BOOT.write("refresh_all done")
         BOOT.write("first draw start")
         self.draw()
+        BOOT.stage("running")
         BOOT.write("first draw done")
         while not self.quit:
             self.full_draw = False

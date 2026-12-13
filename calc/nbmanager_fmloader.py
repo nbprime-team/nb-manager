@@ -233,6 +233,14 @@ class ShellcodeElfLoader:
             except Exception:
                 pass
 
+    def _stage(self, msg):
+        fn = getattr(self.trace, "stage", None)
+        if fn:
+            try:
+                fn(msg)
+            except Exception:
+                pass
+
     def upload_loader(self):
         size = len(LOADER_CODE)
         self.loader_addr = self.dbg.call(ADDR_MALLOC, (size + 3) & ~3)
@@ -263,6 +271,7 @@ class ShellcodeElfLoader:
                 "ELF unreadable by MicroPython uio.FileIO(%r); put fmui.elf "
                 "next to main.py (cwd: %r)" % (filename, full_path))
         self._trace("need=%d" % (need,))
+        self._stage("lmalloc image %d" % (need + 16,))
         raw = self.dbg.call(ADDR_MALLOC, need + 16)
         if not raw:
             raise RuntimeError("firmware lmalloc(%d) failed" % (need + 16))
@@ -271,6 +280,22 @@ class ShellcodeElfLoader:
         self.image_size = need
         self._trace("image raw=0x%08X base=0x%08X" %
                     (raw, self.image_base))
+        # Read/write probe: first and last word of the allocation.  A short or
+        # already-recycled block shows up here instead of as a data abort in
+        # the middle of the segment copy.
+        self.dbg.write_mem(raw, 0xA5A5A5A5)
+        self.dbg.write_mem(raw + need + 12, 0x5A5A5A5A)
+        try:
+            a = struct.unpack("<I", self.dbg.read_mem(raw, 4))[0]
+            b = struct.unpack("<I", self.dbg.read_mem(raw + need + 12, 4))[0]
+        except Exception:
+            a = b = 0
+        self._trace("image canary=0x%08X/0x%08X" % (a, b))
+        if a != 0xA5A5A5A5 or b != 0x5A5A5A5A:
+            self.image_raw = 0
+            raise RuntimeError(
+                "lmalloc(%d) returned a block that does not hold data "
+                "(raw=0x%08X canary=0x%08X/0x%08X)" % (need + 16, raw, a, b))
         path_bytes = str_to_utf16le(full_path)
         path_addr = self.dbg.call(ADDR_MALLOC, len(path_bytes))
         if not path_addr:
@@ -306,7 +331,7 @@ class ShellcodeElfLoader:
 # ---------------------------------------------------------------------------
 FMUI_MAGIC = 0x49554D46
 FMUI_VERSION = 2
-BATCH_MAX = 16384
+BATCH_MAX = 8192
 
 CMD_FILL = 1
 CMD_TEXT = 2
@@ -492,6 +517,7 @@ class NativeRuntime:
         self.fs = fs
         self.log_lines = []
 
+        self._stage("loader upload")
         self._log("fmui loader: elf=%r full=%r" % (elf_name, elf_full_path))
         if not self.loader.upload_loader():
             self._log("upload_loader: lmalloc failed")
@@ -549,6 +575,7 @@ class NativeRuntime:
         # Allocate the command/string buffers BEFORE the 378 KB ELF image.
         # Allocating them after the image was the last logged stage before the
         # post-reset reboot; doing it first avoids depending on the heap tail.
+        self._stage("alloc ui buffers")
         self._log("alloc ui buffers")
         self._flush_log()
         self.batch_addr = self.mem.malloc(BATCH_MAX)
@@ -624,6 +651,7 @@ class NativeRuntime:
                 "fmui.elf load failed after %d path(s); last error: %r "
                 "(see nbmanager-loader.log)" % (len(paths), last))
 
+        self._stage("call fmui_entry")
         self._log("calling fmui_entry=0x%08X" % (entry,))
         self._flush_log()
         api_addr = self.dbg.call(entry)
@@ -631,6 +659,7 @@ class NativeRuntime:
         self._flush_log()
         if not api_addr:
             self._flush_log()
+            self.loader.unload()
             raise RuntimeError("fmui_entry returned 0 (fb_init/get_lcd failed)")
         raw = self.dbg.read_mem(api_addr, 20)
         if len(raw) < 20:
@@ -643,12 +672,21 @@ class NativeRuntime:
             raise RuntimeError("fmui API magic/version mismatch")
         self.api_addr = api_addr
         self.api = api
+        self._stage("create NativeGfx")
         self._log("creating NativeGfx")
         self._flush_log()
         self.gfx = NativeGfx(self.dbg, self.mem, api,
                              self.batch_addr, self.str_addr, trace=self.trace)
         self._log("NativeGfx ready")
         self._flush_log()
+
+    def _stage(self, msg):
+        fn = getattr(self.trace, "stage", None)
+        if fn:
+            try:
+                fn(msg)
+            except Exception:
+                pass
 
     def _log(self, msg):
         self.log_lines.append(msg)
