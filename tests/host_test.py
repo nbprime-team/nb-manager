@@ -349,6 +349,8 @@ hp.mouse_value = (50, 50); app.poll_touch()
 hp.mouse_value = (50, 30); app.poll_touch()
 check(app.panes[0].scroll_y == 30, "list drag scrolls by pixels")
 hp.mouse_value = None; app.poll_touch()
+check(app.fling_vy == 0, "one dropped mouse sample does not end a drag")
+hp.mouse_value = None; app.poll_touch()
 check(app.fling_vy > 0, "list release starts inertia")
 check(app.panes[0].sel == 0, "list drag does not select a row")
 check(app.tap_guard > 0, "list drag guards the next tap")
@@ -359,7 +361,40 @@ check(any(c[0] == "scroll" for c in app.gfx.cmds),
       "incremental pane scroll uses native SCROLL")
 hp.mouse_value = (50, 60); app.poll_touch()
 hp.mouse_value = None; app.poll_touch()
+hp.mouse_value = None; app.poll_touch()
 check(app.panes[0].sel == 0, "tap right after a drag is ignored")
+
+# a drag follows the finger's absolute offset, so a dropped sample cannot
+# lose pixels and the list cannot drift away from the finger
+app.mode = "list"; app.active = 0; app.mouse_down = False
+app.tap_guard = 0; app.moved = False; app.fling_vy = 0; app.drag_vy = 0
+app.panes[0].sel = 3
+app.panes[0].scroll_y = 0
+app.pane_drawn_scroll[0] = 0
+hp.mouse_value = (50, 100); app.poll_touch()
+hp.mouse_value = (50, 88); app.poll_touch()
+hp.mouse_value = None; app.poll_touch()          # bogus drop
+hp.mouse_value = (50, 60); app.poll_touch()
+check(app.panes[0].scroll_y == 40,
+      "drag after key selection follows the finger across a dropped sample")
+check(app.panes[0].sel == 3, "dragging keeps the keyboard selection")
+
+# touching the other pane must not scroll it to reveal its selection
+app.mode = "list"; app.active = 0; app.mouse_down = False
+app.panes[1].items = list(app.panes[0].items)
+app.panes[1].sel = 50
+app.panes[1].scroll_y = 20
+hp.mouse_value = (200, 100); app.poll_touch()
+check(app.active == 1, "touch on the other pane activates it")
+check(app.panes[1].scroll_y == 20,
+      "touch does not snap the other pane to its selection")
+hp.mouse_value = (200, 80); app.poll_touch()
+check(app.panes[1].scroll_y == 40, "drag in the other pane follows the finger")
+hp.mouse_value = None; app.poll_touch()
+hp.mouse_value = None; app.poll_touch()
+app.panes[1].scroll_y = 20
+app.active = 0
+app.tap_guard = 0
 
 # header long-press opens the app menu, then about/night/sync
 app.mode = "list"

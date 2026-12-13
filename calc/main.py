@@ -460,6 +460,13 @@ class App:
         self.drag_vy = 0
         self.fling_vy = 0
         self.tap_guard = 0
+        # A list drag tracks the finger's absolute offset from where it went
+        # down.  Summing per-sample dy made the list jump when one sample was
+        # dropped or arrived late (fast drags), because the lost pixels were
+        # simply never applied.
+        self.drag_base_scroll = 0
+        self.drag_base_y = 0
+        self.up_miss = 0
         self.dirty_pane = None
         self.full_draw = True
         self.pane_drawn_scroll = [0, 0]
@@ -1093,10 +1100,14 @@ class App:
         p.scroll_y = 0
         self.refresh(self.active)
 
-    def switch_pane(self, idx):
+    def switch_pane(self, idx, keep_view=False):
+        """Make pane idx active.  keep_view=True is for a touch: scrolling
+        the pane to reveal a selection that the user did not touch would look
+        like the list jumping by itself."""
         if idx != self.active:
             self.active = idx
-            self.ensure_visible(idx)
+            if not keep_view:
+                self.ensure_visible(idx)
 
     def do_delete(self):
         p = self.panes[self.active]
@@ -1359,6 +1370,14 @@ class App:
         pos = self.mouse_pos()
         down = pos is not None
         acted = False
+        # mouse() drops a sample now and then during a fast drag.  Treating
+        # that as a finger lift ended the gesture and started inertia, so the
+        # list kept moving while the finger was still down.  Swallow one miss.
+        if (not down and self.mouse_down and self.moved and
+                self.mode == "list" and self.up_miss < 1):
+            self.up_miss += 1
+            return False
+        self.up_miss = 0
         if down:
             x, y = pos
             if not self.mouse_down:
@@ -1393,8 +1412,12 @@ class App:
                     self.touch_was_selected = (
                         self.touch_idx >= 0 and self.touch_was_active and
                         self.touch_idx == self.panes[self.touch_pane].sel)
+                    self.drag_base_scroll = \
+                        self.panes[self.touch_pane].scroll_y
+                    self.drag_base_y = y
+                    self.up_miss = 0
                     if not self.touch_was_active:
-                        self.switch_pane(self.touch_pane)
+                        self.switch_pane(self.touch_pane, keep_view=True)
                         self.full_draw = True
                         return True
                 elif self.mode == "appmenu":
@@ -1438,13 +1461,14 @@ class App:
                         self.moved = True
                     if self.moved:
                         before = p.scroll_y
-                        step = -dy
-                        p.scroll_y += step
+                        p.scroll_y = self.drag_base_scroll - \
+                            (y - self.drag_base_y)
                         self.clamp_pane(p)
                         if p.scroll_y != before:
+                            step = p.scroll_y - before
                             self.drag_vy = self.drag_vy * 0.6 + step * 0.4
                             self.dirty_pane = self.touch_pane
-                            self.pane_delta = p.scroll_y - before
+                            self.pane_delta = step
                             acted = True
                 elif self.mode == "view" and self.mouse_down:
                     if self.sb_drag:

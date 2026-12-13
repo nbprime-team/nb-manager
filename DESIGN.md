@@ -79,6 +79,20 @@ Every run starts a fresh boot log:
   `calling shellcode loader`, `calling fmui_entry`, API magic).
   The same loader stages are also copied into `nbmanager.log` as `shellcode: ...`
   lines, so one file is usually enough.
+- `nbmanager-stage.txt` — one short line, rewritten before every risky step
+  (`app init`, `alloc ui buffers`, `lmalloc image 378360`, `call fmui_entry`,
+  `create NativeGfx`, `first draw`, `running`).  It is tiny and separate from
+  the byte log, so when the big log stops updating (write failed, or the
+  device died mid-rewrite) this file still names the step that was about to
+  run.
+
+The ELF image allocation is read/write probed before the shellcode touches
+it: after `lmalloc(image_size + 16)` the first and last word of the block are
+written and read back (`image canary=0xA5A5A5A5/0x5A5A5A5A`).  A short or
+already-recycled block is reported as an error instead of faulting in the
+middle of the segment copy.  The UI buffers (8 KB command batch + 512 B
+string scratch) are allocated *before* the image so the big allocation is not
+competing with a fragmented heap tail.
 
 If the app resets, open the newer/longer of `nbmanager.log` and
 `nbmanager.log.bak`; its last line is the stage where the device died.
@@ -105,6 +119,13 @@ log at all, Python failed before the logger was created.
   by pixel with inertia, long-press opens the action menu.  A short guard
   after a drag prevents a one-frame touch dropout from being treated as a tap
   and snapping the list back.
+  A drag tracks the **absolute** finger offset from the touch-down point
+  (`drag_base_scroll - (y - drag_base_y)`, clamped), not a sum of per-sample
+  deltas: a dropped or late `mouse()` sample then cannot lose pixels, and the
+  list cannot drift away from the finger.  One dropped sample in the middle
+  of a drag is swallowed instead of ending the gesture (which used to start
+  inertia while the finger was still down).  Touching the other pane switches
+  to it without scrolling it to reveal its selection.
 - List scrolling is incremental: the native `SCROLL` command memmoves the
   pane's framebuffer rectangle by the pixel delta and Python redraws only
   the newly exposed band (usually one or two rows), not all 22 rows.  The
