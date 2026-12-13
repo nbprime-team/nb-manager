@@ -421,7 +421,7 @@ class App:
         try:
             self.rt = NativeRuntime(self.dbg, self.mem, "fmui.elf",
                                     elf_full, elf_paths=elf_paths,
-                                    fs=self.fs)
+                                    fs=self.fs, trace=BOOT.write)
         except Exception as e:
             BOOT.write("native load FAILED: %r" % (e,))
             print("nbmanager native load failed: %s" % (e,))

@@ -56,11 +56,22 @@ static int g_w;
 static int g_h;
 static int g_color = 0xFFFFFF;
 
+#ifdef FMUI_HOST
+static int ptr_ok(uintptr_t p) { return p != 0; }
+#else
+/* After an unexpected calculator reset get_lcd() can briefly return a stale
+ * or not-yet-initialized descriptor.  Do not dereference it blindly: a bad
+ * pointer here resets the whole firmware. */
+static int ptr_ok(uintptr_t p) {
+    return p >= 0x30000000u && p < 0x40000000u && (p & 3u) == 0;
+}
+#endif
+
 static int fb_init(void) {
     uintptr_t p = hp_svc_getlcd(0);
-    if (!p) return 0;
+    if (!ptr_ok(p)) return 0;
     uintptr_t q = *(uintptr_t *)p;
-    if (!q) return 0;
+    if (!ptr_ok(q)) return 0;
     int w = *(const u16 *)(q + 2);
     int h = *(const u16 *)(q + 4);
     int bits = *(const u16 *)(q + 6);
@@ -70,7 +81,8 @@ static int fb_init(void) {
 #else
     uintptr_t fb = *(const u32 *)(q + 16);
 #endif
-    if (w < FMUI_LCD_W || h < FMUI_LCD_H || bits != 32 || !fb) return 0;
+    if (w < FMUI_LCD_W || h < FMUI_LCD_H || bits != 32 || !ptr_ok(fb))
+        return 0;
     if (!pitch) pitch = w * 4;
     if (pitch < w * 4) return 0;
     g_fb = (u32 *)fb;

@@ -77,9 +77,13 @@ Every run starts a fresh boot log:
   use this if the calculator restarts and the current log is from the retry;
 - `nbmanager-loader.log` — the native loader stages (`upload`, path probes,
   `calling shellcode loader`, `calling fmui_entry`, API magic).
+  The same loader stages are also copied into `nbmanager.log` as `shellcode: ...`
+  lines, so one file is usually enough.
 
 If the app resets, open the newer/longer of `nbmanager.log` and
 `nbmanager.log.bak`; its last line is the stage where the device died.
+`fmui_entry` now validates the LCD descriptor pointer and returns 0 instead of
+dereferencing a stale pointer after an unexpected reset.
 If it ends at `calling fmui_entry`, the crash is in the native entry/LCD path;
 if it ends at `draw mode='...'`, it is in native drawing.  If there is no boot
 log at all, Python failed before the logger was created.

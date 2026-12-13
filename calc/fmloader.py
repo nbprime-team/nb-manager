@@ -217,20 +217,31 @@ LOADER_CODE = b'\x0b\x00\x00\xea\x04\x00-\xe5\x04\xe0-\xe5o\x02\x01\xef\x04\x00-
 
 
 class ShellcodeElfLoader:
-    def __init__(self, dbg):
+    def __init__(self, dbg, trace=None):
         self.dbg = dbg
+        self.trace = trace
         self.loader_addr = 0
         self.image_raw = 0
         self.image_base = 0
         self.image_size = 0
         self.entry = 0
 
+    def _trace(self, msg):
+        if self.trace:
+            try:
+                self.trace("  shellcode: " + msg)
+            except Exception:
+                pass
+
     def upload_loader(self):
         size = len(LOADER_CODE)
         self.loader_addr = self.dbg.call(ADDR_MALLOC, (size + 3) & ~3)
+        self._trace("loader alloc=0x%08X" % (self.loader_addr,))
         if not self.loader_addr:
             return False
+        self._trace("writing loader code")
         self.dbg.write_mem_bytes(self.loader_addr, LOADER_CODE)
+        self._trace("loader code written")
         return True
 
     def unload_image(self):
@@ -251,23 +262,29 @@ class ShellcodeElfLoader:
             raise RuntimeError(
                 "ELF unreadable by MicroPython uio.FileIO(%r); put fmui.elf "
                 "next to main.py (cwd: %r)" % (filename, full_path))
+        self._trace("need=%d" % (need,))
         raw = self.dbg.call(ADDR_MALLOC, need + 16)
         if not raw:
             raise RuntimeError("firmware lmalloc(%d) failed" % (need + 16))
         self.image_raw = raw
         self.image_base = (raw + 15) & ~7
         self.image_size = need
+        self._trace("image raw=0x%08X base=0x%08X" %
+                    (raw, self.image_base))
         path_bytes = str_to_utf16le(full_path)
         path_addr = self.dbg.call(ADDR_MALLOC, len(path_bytes))
         if not path_addr:
             self.unload_image()
             raise RuntimeError("lmalloc(%d) for the ELF path failed" %
                                len(path_bytes))
+        self._trace("writing path (%d bytes)" % (len(path_bytes),))
         self.dbg.write_mem_bytes(path_addr, path_bytes)
+        self._trace("calling shellcode")
         try:
             entry = self.dbg.call(self.loader_addr, path_addr, self.image_base)
         finally:
             self.dbg.call(ADDR_FREE, path_addr)
+        self._trace("shellcode returned=0x%08X" % (entry,))
         if not entry or entry < 0x30000000:
             base = self.image_base
             self.unload_image()
@@ -448,11 +465,12 @@ class NativeRuntime:
     """
 
     def __init__(self, dbg=None, mem=None, elf_name="fmui.elf",
-                 elf_full_path=None, elf_paths=None, fs=None):
+                 elf_full_path=None, elf_paths=None, fs=None, trace=None):
         self._owns_dbg = dbg is None
         self.dbg = dbg or PrimeDebug()
         self.mem = mem or MemUtils(self.dbg)
-        self.loader = ShellcodeElfLoader(self.dbg)
+        self.trace = trace
+        self.loader = ShellcodeElfLoader(self.dbg, trace)
         self.fs = fs
         self.log_lines = []
 
@@ -600,6 +618,11 @@ class NativeRuntime:
         self.log_lines.append(msg)
         if len(self.log_lines) > 80:
             self.log_lines = self.log_lines[-80:]
+        if self.trace:
+            try:
+                self.trace(msg)
+            except Exception:
+                pass
 
     def _flush_log(self):
         try:
