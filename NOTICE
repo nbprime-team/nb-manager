@@ -1,0 +1,5 @@
+nbmanager
+Copyright (c) 2026 nbprime team. All rights reserved.
+
+This repository contains the source for nbmanager, a file manager for the
+HP Prime G1.  The deployable package is published as a release asset.

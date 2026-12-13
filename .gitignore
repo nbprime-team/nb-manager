@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+build_host_test
+fmui.elf
+calc/fmui_size.py
+calc/nbmanager_build.py
+nbmanager.log
+nbmanager.log.*
+nbmanager-loader.log
+nbmanager.zip
+dist/
