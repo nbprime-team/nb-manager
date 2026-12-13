@@ -355,16 +355,34 @@ def text_width(s, gb=False):
 class NativeGfx:
     """Build a command batch and hand it to fmui_render."""
 
-    def __init__(self, dbg, mem, api):
+    def __init__(self, dbg, mem, api, buf_addr=None, str_addr=None,
+                 trace=None):
         self.dbg = dbg
         self.mem = mem
+        self.trace = trace
         self.render_addr = api[2]
         self.text_w_addr = api[3]
-        self.buf_addr = mem.malloc(BATCH_MAX)
-        self.str_addr = mem.malloc(512)
+        if buf_addr is not None:
+            self.buf_addr = buf_addr
+        else:
+            self.buf_addr = mem.malloc(BATCH_MAX)
+        self._trace("batch=0x%08X" % (self.buf_addr or 0,))
+        if str_addr is not None:
+            self.str_addr = str_addr
+        else:
+            self.str_addr = mem.malloc(512)
+        self._trace("str=0x%08X" % (self.str_addr or 0,))
         if not self.buf_addr or not self.str_addr:
             raise RuntimeError("fmui batch allocation failed")
         self.buf = bytearray()
+        self._trace("NativeGfx ready")
+
+    def _trace(self, msg):
+        if self.trace:
+            try:
+                self.trace("  gfx: " + msg)
+            except Exception:
+                pass
 
     def _put(self, fmt, *args):
         self.buf += struct.pack(fmt, *args)
@@ -528,6 +546,20 @@ class NativeRuntime:
                       "trying the absolute paths" % (uio_size, req))
         self._flush_log()
 
+        # Allocate the command/string buffers BEFORE the 378 KB ELF image.
+        # Allocating them after the image was the last logged stage before the
+        # post-reset reboot; doing it first avoids depending on the heap tail.
+        self._log("alloc ui buffers")
+        self._flush_log()
+        self.batch_addr = self.mem.malloc(BATCH_MAX)
+        self._log("batch=0x%08X" % (self.batch_addr or 0,))
+        self._flush_log()
+        self.str_addr = self.mem.malloc(512)
+        self._log("str=0x%08X" % (self.str_addr or 0,))
+        self._flush_log()
+        if not self.batch_addr or not self.str_addr:
+            raise RuntimeError("fmui batch allocation failed")
+
         paths = []
         def add(p):
             if p and p not in paths:
@@ -566,12 +598,12 @@ class NativeRuntime:
                         self._log("  skip: firmware file is not an ARM ELF")
                         continue
                 elif path != elf_name:
-                    self._log("  WARNING: firmware probe could not read this "
-                              "path; still trying the loader")
+                    self._log("  skip: firmware cannot fopen/fread this path")
+                    continue
                 if size >= 0 and req and size < req:
-                    self._log("  WARNING: firmware file looks truncated "
-                              "(%d < %d); still trying the loader" %
+                    self._log("  skip: firmware file is truncated (%d < %d)" %
                               (size, req))
+                    continue
             self._log("  calling shellcode loader")
             self._flush_log()
             try:
@@ -611,7 +643,11 @@ class NativeRuntime:
             raise RuntimeError("fmui API magic/version mismatch")
         self.api_addr = api_addr
         self.api = api
-        self.gfx = NativeGfx(self.dbg, self.mem, api)
+        self._log("creating NativeGfx")
+        self._flush_log()
+        self.gfx = NativeGfx(self.dbg, self.mem, api,
+                             self.batch_addr, self.str_addr, trace=self.trace)
+        self._log("NativeGfx ready")
         self._flush_log()
 
     def _log(self, msg):
