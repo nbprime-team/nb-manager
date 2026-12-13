@@ -59,8 +59,8 @@ deploy: $(TARGET)
 	@mkdir -p $(DEPLOY)
 	@python3 tools/gen_build.py calc/nbmanager_build.py
 	cp -f $(TARGET) $(DEPLOY)/fmui.elf
-	cp -f calc/main.py calc/fmloader.py calc/hpfs.py calc/fmui_size.py calc/nbmanager_build.py calc/nbmanager_log.py $(DEPLOY)/
-	@echo "deployed to $(DEPLOY): fmui.elf, main.py, fmloader.py, hpfs.py, fmui_size.py, nbmanager_build.py, nbmanager_log.py"
+	cp -f calc/main.py calc/nbmanager_fmloader.py calc/nbmanager_hpfs.py calc/fmui_size.py calc/nbmanager_build.py calc/nbmanager_log.py $(DEPLOY)/
+	@echo "deployed to $(DEPLOY): fmui.elf, main.py, nbmanager_fmloader.py, nbmanager_hpfs.py, fmui_size.py, nbmanager_build.py, nbmanager_log.py"
 
 clean:
 	rm -rf $(BUILD) $(TARGET)

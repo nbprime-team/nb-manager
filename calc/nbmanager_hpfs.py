@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""hpfs.py -- the HP Prime wide-character file API for nbmanager.
+"""nbmanager_hpfs.py -- the HP Prime wide-character file API for nbmanager.
 
 Extracted from the workspace filebrowser/main.py syscall layer (PrimeDebug /
 MemUtils / HPFileSystem).  The debug handle is injected so the native loader
@@ -11,7 +11,7 @@ try:
 except ImportError:
     import struct
 
-from fmloader import PrimeDebug, MemUtils
+from nbmanager_fmloader import PrimeDebug, MemUtils
 
 BASE = 0x307FBCAC
 

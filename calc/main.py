@@ -19,13 +19,26 @@ finger is down, so it also works on the Python side without a native hook.
 
 import sys
 
+# Prefer the directory containing this main.py.  A stale module with the old
+# fmloader/hpfs name in the Python app cwd must not shadow ours.
+try:
+    _here = __file__
+except NameError:
+    _here = None
+if _here:
+    _cut = _here.rfind("\\")
+    if _cut > 0:
+        _dir = _here[:_cut]
+        if _dir and _dir not in sys.path:
+            sys.path.insert(0, _dir)
+
 try:
     import hpprime
 except Exception:
     hpprime = None
 
-from fmloader import PrimeDebug, MemUtils, NativeRuntime, text_width
-from hpfs import HPFileSystem
+from nbmanager_fmloader import PrimeDebug, MemUtils, NativeRuntime, text_width
+from nbmanager_hpfs import HPFileSystem
 
 try:
     from nbmanager_build import BUILD_DATE

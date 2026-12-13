@@ -4,17 +4,17 @@ import struct
 import sys
 import types
 
-fm = types.ModuleType("fmloader")
+fm = types.ModuleType("nbmanager_fmloader")
 class PrimeDebug:
     pass
 class MemUtils:
     pass
 fm.PrimeDebug = PrimeDebug
 fm.MemUtils = MemUtils
-sys.modules["fmloader"] = fm
+sys.modules["nbmanager_fmloader"] = fm
 
 sys.path.insert(0, "calc")
-import hpfs
+import nbmanager_hpfs as hpfs
 
 class FakeMem:
     def __init__(self):

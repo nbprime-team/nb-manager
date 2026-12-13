@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-fmloader.py -- load and talk to nbmanager's native fmui.elf from MicroPython.
+nbmanager_fmloader.py -- load and talk to nbmanager's native fmui.elf from MicroPython.
 
 This is the smallest useful extract of primetcc/primeLua's launcher: the
 firmware `debug` device writes memory and calls addresses; a 690-byte
@@ -496,8 +496,8 @@ class NativeRuntime:
                 self._flush_log()
                 raise RuntimeError(
                     "fmui.elf is not readable from the Python app's cwd "
-                    "(uio.FileIO(%r) failed); put main.py, fmloader.py, "
-                    "hpfs.py and fmui.elf in the same folder" % elf_name)
+                    "(uio.FileIO(%r) failed); put main.py, nbmanager_fmloader.py, "
+                    "nbmanager_hpfs.py and fmui.elf in the same folder" % elf_name)
 
         # MicroPython reads the relative file (uio.FileIO) while the native
         # loader opens absolute paths with fw fopen/fread.  A truncated copy

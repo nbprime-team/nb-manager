@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Host-side test for nbmanager's Python UI against fake hpprime/fmloader/hpfs.
+"""Host-side test for nbmanager's Python UI against fake hpprime/nbmanager_fmloader/nbmanager_hpfs.
 
 Run: python3 tests/host_test.py
 """
@@ -173,7 +173,7 @@ class FakeFS:
 hp = FakeHP()
 sys.modules["hpprime"] = hp
 
-fmloader = types.ModuleType("fmloader")
+fmloader = types.ModuleType("nbmanager_fmloader")
 fmloader.PrimeDebug = lambda *a, **k: FakeDebug()
 fmloader.MemUtils = lambda *a, **k: FakeMem()
 fmloader.NativeRuntime = FakeRuntime
@@ -182,11 +182,11 @@ def _tw(s, gb=False):
         return sum(8 if ord(ch) < 0x80 else 16 for ch in s)
     return sum(8 if b < 0x80 else 16 for b in s)
 fmloader.text_width = _tw
-sys.modules["fmloader"] = fmloader
+sys.modules["nbmanager_fmloader"] = fmloader
 
-hpfs = types.ModuleType("hpfs")
+hpfs = types.ModuleType("nbmanager_hpfs")
 hpfs.HPFileSystem = FakeFS
-sys.modules["hpfs"] = hpfs
+sys.modules["nbmanager_hpfs"] = hpfs
 
 # load main.py without its final run()
 src = open(os.path.join(CALC, "main.py"), encoding="utf-8").read()

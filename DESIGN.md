@@ -6,8 +6,8 @@ small native ELF instead of PPL `RECT`/`TEXTOUT`/`BLIT` calls:
 ```
 calculator Python app
   └─ import main                         calc/main.py
-       ├─ HPFileSystem                   calc/hpfs.py  (wide-char firmware API)
-       ├─ NativeRuntime                  calc/fmloader.py
+       ├─ HPFileSystem                   calc/nbmanager_hpfs.py  (wide-char firmware API)
+       ├─ NativeRuntime                  calc/nbmanager_fmloader.py
        │    ├─ debug device: write_mem / call
        │    ├─ shellcode ELF loader      (primetcc / primeLua's proven blob)
        │    └─ fmui.elf → struct fmui_api
@@ -32,8 +32,8 @@ Python version slow: every rect/text/blit went through a PPL string eval.
 | `src/svc.s` | `hp_svc_getlcd` (svc 0x1008d) |
 | `src/font_uf.h`, `src/font_gb.h` | generated Unifont/GB2312 tables (generated tables) |
 | `calc/main.py` | Python file manager UI (dual pane, viewer, touch, keys) |
-| `calc/hpfs.py` | firmware wide-char file API extracted from `filebrowser` |
-| `calc/fmloader.py` | debug-device ELF loader + batch drawing client |
+| `calc/nbmanager_hpfs.py` | firmware wide-char file API extracted from `filebrowser` |
+| `calc/nbmanager_fmloader.py` | debug-device ELF loader + batch drawing client |
 | `host/host_test.c` | fake-LCD test for the native renderer |
 | `tests/host_test.py` | fake-hpprime/hpfs test for the Python UI (also covers a generated 1964-line text viewer) |
 
@@ -43,7 +43,7 @@ Python version slow: every rect/text/blit went through a PPL string eval.
 make                 # fmui.elf (ARMv5TE PIE, ~312 KB text)
 make host            # native renderer host test (fake 320x240 LCD)
 python3 tests/host_test.py   # Python UI host test
-make deploy          # -> ../dist/nbmanager/{fmui.elf,main.py,fmloader.py,hpfs.py}
+make deploy          # -> ../dist/nbmanager/{fmui.elf,main.py,nbmanager_fmloader.py,nbmanager_hpfs.py}
 ```
 
 Requirements: `arm-none-eabi-gcc`, Python 3.  The ELF is linked with
@@ -55,7 +55,7 @@ workspace's font generator scripts and copy them into `src/`.
 ## Install / run
 
 1. Copy the deployed `nbmanager` folder into the calculator's Python app workspace,
-   e.g. `C:\DATA\nbmanager\` (it must contain `main.py`, `fmloader.py`, `hpfs.py`,
+   e.g. `C:\DATA\nbmanager\` (it must contain `main.py`, `nbmanager_fmloader.py`, `nbmanager_hpfs.py`,
    `fmui_size.py`, `fmui.elf`, `nbmanager_build.py`, `nbmanager_log.py`).
 2. Start the calculator's Python app, open `nbmanager/main.py` and run/import it.
 3. The firmware must expose the `debug` device (the same debug-patched setup
@@ -207,7 +207,7 @@ directory or add that folder to the candidate list in `main.py`.
 ## Notes / troubleshooting
 
 - `fmui.elf` is not an Upsilon app: it is loaded into the MicroPython heap by
-  `fmloader.py`, exactly like primeLua's `lua.elf`/primetcc's `code.elf`.
+  `nbmanager_fmloader.py`, exactly like primeLua's `lua.elf`/primetcc's `code.elf`.
 - No `get_event` hook is installed and no firmware slot is patched, so
   unloading the image cannot leave a stale trampoline.
 - If `fmui.elf load failed`, check the path (absolute `C:\...`), that the file
